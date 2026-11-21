@@ -10,6 +10,7 @@ import android.net.NetworkCapabilities
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
+import java.util.concurrent.ConcurrentHashMap
 import sh.hnet.news.NewsApplication
 import sh.hnet.news.RefreshSettings
 
@@ -24,48 +25,57 @@ import sh.hnet.news.RefreshSettings
  * the screen is stopped there, keeping what it fetched.
  */
 class RefreshJobService : JobService() {
-    private var waiting: Job? = null
-    /** The refresh this job started: the only one it may stop. */
-    private var own: Job? = null
+    /** Per job (the periodic one and a catch-up may run at once): its coroutine, and the refresh it started – the only one it may stop. */
+    private val waiting = ConcurrentHashMap<Int, Job>()
+    private val own = ConcurrentHashMap<Int, Job>()
 
     override fun onStartJob(params: JobParameters): Boolean {
         val app = application as NewsApplication
         if (app.onScreen) {
-            app.refreshMissed = true
+            app.missedRefresh()
             return false
         }
-        waiting = app.appScope.launch {
+        waiting[params.jobId] = app.appScope.launch {
             // A refresh by the user may be under way (one feed, perhaps): the background one comes after it, not instead of it
             var refresh = app.refresher.start(background = true)
             while (refresh == null) {
                 app.refresher.current()?.join() ?: yield()
                 // The app may have come to the screen meanwhile
                 if (app.onScreen) {
-                    app.refreshMissed = true
-                    jobFinished(params, false)
+                    app.missedRefresh()
+                    finish(params)
                     return@launch
                 }
                 refresh = app.refresher.start(background = true)
             }
-            own = refresh
+            own[params.jobId] = refresh
             app.backgroundRefresh = refresh
             // The app came to the screen between the check above and this line: MainActivity.onStart could not stop it yet
             if (app.onScreen) {
-                app.refreshMissed = true
+                app.missedRefresh()
                 refresh.cancel()
             }
             refresh.join()
             if (app.backgroundRefresh === refresh) app.backgroundRefresh = null
-            jobFinished(params, false)
+            finish(params)
         }
         return true
     }
 
-    /** The conditions are gone (the network changed, the time ran out): what was fetched stays, the rest waits for the next run. */
+    private fun finish(params: JobParameters) {
+        waiting.remove(params.jobId)
+        own.remove(params.jobId)
+        jobFinished(params, false)
+    }
+
+    /**
+     * The conditions are gone (the network changed, the time ran out): what was fetched stays. The
+     * periodic job comes again by itself; a catch-up asks to be tried again, as it would not.
+     */
     override fun onStopJob(params: JobParameters): Boolean {
-        waiting?.cancel()
-        own?.cancel()
-        return false
+        waiting.remove(params.jobId)?.cancel()
+        own.remove(params.jobId)?.cancel()
+        return params.jobId == CATCH_UP_ID
     }
 
     companion object {
@@ -89,6 +99,7 @@ class RefreshJobService : JobService() {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             if (settings.intervalHours == 0) {
                 scheduler.cancel(JOB_ID)
+                scheduler.cancel(CATCH_UP_ID)
                 return
             }
             val period = settings.intervalHours * 60 * 60 * 1000L
@@ -96,6 +107,8 @@ class RefreshJobService : JobService() {
             val pending = scheduler.getPendingJob(JOB_ID)
             val unmetered = pending?.requiredNetwork?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
             if (pending != null && pending.intervalMillis == period && unmetered == settings.unmeteredOnly && pending.isRequireCharging == settings.chargingOnly) return
+            // A catch-up waiting with the conditions that were: the next one comes with the new ones
+            scheduler.cancel(CATCH_UP_ID)
             scheduler.schedule(
                 JobInfo.Builder(JOB_ID, ComponentName(context, RefreshJobService::class.java))
                     .setPeriodic(period)

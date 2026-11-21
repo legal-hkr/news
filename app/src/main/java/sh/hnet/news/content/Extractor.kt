@@ -238,35 +238,59 @@ object Extractor {
     /**
      * The article's opening picture when the page sets it above the text, outside the container cut
      * out (gry-online.pl: a figure with its caption between the title and the text). It is the picture
-     * the page gives for sharing ([lead], told by its file name: the same picture may come from
-     * another host or in another size), standing before the cut in the page, and only when the cut
-     * holds no picture of that file. Its own caption comes with it.
+     * the page gives for sharing ([lead]), told by [pictureKey] (the same picture may come from another
+     * host or in another size), standing before the cut in the page – not in the site's header or
+     * logo, and not declared small – and only when the cut holds no copy of it, by any of the
+     * addresses its images may load from. Its own caption comes with it.
      */
     private fun opening(document: Document, candidate: Element, lead: String?, blocks: List<Block>): List<Block> {
-        val file = lead?.let { fileName(it) } ?: return emptyList()
-        if (Blocks.images(blocks).any { fileName(it.url) == file }) return emptyList()
+        val key = lead?.let { pictureKey(it) } ?: return emptyList()
+        if (Blocks.images(blocks).any { pictureKey(it.url) == key }) return emptyList()
+        if (candidate.select("img").any { image -> imageAddresses(image).any { pictureKey(it) == key } }) return emptyList()
         val order = document.body().allElements
         val start = order.indexOf(candidate)
         val image = order.subList(0, maxOf(start, 0)).firstOrNull { element ->
-            element.normalName() == "img" && candidate !in element.parents() && imageAddresses(element).any { fileName(it) == file }
+            element.normalName() == "img" && imageAddresses(element).any { pictureKey(it) == key } && !small(element) &&
+                element.parents().none { it.normalName() == "header" || masthead.containsMatchIn(label(it)) }
         } ?: return emptyList()
         // The figure around it, or the picture element, or the image alone; never a box that holds the article as well
-        val box = image.parents().firstOrNull { it.normalName() == "figure" }?.takeIf { it.selectFirst("p") == null && candidate !in it.parents() && it !in candidate.parents() }
+        val box = image.parents().firstOrNull { it.normalName() == "figure" }?.takeIf { it.selectFirst("p") == null && it !in candidate.parents() }
             ?: image.parent()?.takeIf { it.normalName() == "picture" }
             ?: image
-        // Walked as a fragment of its own: the converter reads an element's children, and the box may be the image itself
-        return HtmlBlocks.convert(box.outerHtml(), document.location()).filterIsInstance<Block.Image>().take(1)
+        // Walked as a fragment of its own (the converter reads an element's children, and the box may be the image itself);
+        // the image taken is the one that matched, not whatever else the figure holds
+        val keys = imageAddresses(image).mapNotNull { pictureKey(it) }.toSet()
+        return HtmlBlocks.convert(box.outerHtml(), document.location()).filterIsInstance<Block.Image>().filter { pictureKey(it.url) in keys }.take(1)
     }
+
+    /** Names of a site's header and logo, where the picture given for sharing may stand as the site's own (a default share image). */
+    private val masthead = Regex("""(^|[-_\s])(logo|brand|masthead|site-?header|navbar)""", RegexOption.IGNORE_CASE)
+
+    /** Declared at most 200 px on a side: an icon or a badge, not an article's picture. */
+    private fun small(image: Element): Boolean =
+        listOf("width", "height").mapNotNull { image.attr(it).toIntOrNull() }.any { it in 1..200 }
 
     /** The addresses an image element may load its picture from. */
     private fun imageAddresses(image: Element): List<String> =
-        listOf("src", "data-src", "data-lazy-src").map { image.absUrl(it) }.filter { it.isNotEmpty() } +
-            (listOfNotNull(image.attr("srcset")) + (image.parent()?.takeIf { it.normalName() == "picture" }?.select("source")?.map { it.attr("srcset") }.orEmpty()))
+        listOf("src", "data-src", "data-lazy-src", "data-original").map { image.absUrl(it) }.filter { it.isNotEmpty() } +
+            (listOf(image.attr("srcset"), image.attr("data-srcset")) + (image.parent()?.takeIf { it.normalName() == "picture" }?.select("source")?.map { it.attr("srcset") }.orEmpty()))
                 .flatMap { set -> set.split(Regex(""",\s+""")).map { it.trim().substringBefore(' ') } }.filter { it.isNotEmpty() }
 
-    /** The last part of an address's path, without its query: one picture in its several sizes and hosts. */
-    private fun fileName(address: String): String? =
-        address.substringBefore('#').substringBefore('?').substringAfterLast('/').lowercase().takeIf { it.isNotEmpty() }
+    /**
+     * What makes two addresses the same picture: the path without the host and the query (a picture
+     * served from another host, or resized by the query), or the picture an image service is asked
+     * for in its query ("/_next/image?url=…"). The whole path, not only the file's name: services
+     * that name every picture "1000.jpg" or "original.jpg" tell them apart by the directories.
+     */
+    private fun pictureKey(address: String): String? {
+        val bare = address.substringBefore('#')
+        val query = bare.substringAfter('?', "")
+        query.split('&').firstOrNull { it.startsWith("url=") }?.let { inner ->
+            return pictureKey(java.net.URLDecoder.decode(inner.removePrefix("url="), Charsets.UTF_8))
+        }
+        val path = bare.substringBefore('?').substringAfter("://").substringAfter('/', "").lowercase()
+        return path.takeIf { it.isNotEmpty() && !it.endsWith('/') }
+    }
 
     /** A title as it is compared: case and the kind of spaces aside. */
     private fun plain(text: String): String = text.replace(Regex("""[\s\u00A0]+"""), " ").trim().lowercase()

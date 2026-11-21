@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.hnet.news.content.Blocks
@@ -103,14 +105,36 @@ class NewsApplication : Application() {
         }
     }
 
+    /** How many of the app's screens are started: more than one when a page is shared to the app beside it, or in split screen. */
+    private val screens = AtomicInteger()
+
     /**
      * Whether the app is on screen. The background refresh never runs then: articles arriving unseen
      * would join the list and be marked read with "Mark all as read" (the owner's rule of 21 Nov 2026).
      */
-    @Volatile var onScreen = false
+    val onScreen: Boolean get() = screens.get() > 0
 
     /** A background refresh was due, or cut short, while the app was on screen: it runs once the app leaves. */
-    @Volatile var refreshMissed = false
+    private val refreshMissed = AtomicBoolean(false)
+
+    fun screenStarted() {
+        screens.incrementAndGet()
+    }
+
+    /** @param changing The screen is only being made again (night mode, language): the app has not left */
+    fun screenStopped(changing: Boolean) {
+        if (screens.decrementAndGet() <= 0 && !changing) catchUpIfMissed()
+    }
+
+    /** A background refresh left out or stopped because the app is on screen; made up for at once if the app has left meanwhile. */
+    fun missedRefresh() {
+        refreshMissed.set(true)
+        if (!onScreen) catchUpIfMissed()
+    }
+
+    private fun catchUpIfMissed() {
+        if (refreshMissed.getAndSet(false)) appScope.launch { RefreshJobService.catchUp(this@NewsApplication, preferences.refreshSettings()) }
+    }
 
     /** The refresh the background job started, while it runs: the app coming to the screen stops it. */
     @Volatile var backgroundRefresh: Job? = null

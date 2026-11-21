@@ -9,7 +9,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import kotlinx.coroutines.launch
 import sh.hnet.news.about.WhatsNew
-import sh.hnet.news.refresh.RefreshJobService
 import sh.hnet.news.ui.NewsApp
 import sh.hnet.news.ui.theme.NewsTheme
 
@@ -33,10 +32,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val app = application as NewsApplication
-        app.onScreen = true
+        app.screenStarted()
         app.backgroundRefresh?.let { refresh ->
             if (refresh.isActive) {
-                app.refreshMissed = true
+                app.missedRefresh()
                 refresh.cancel()
             }
         }
@@ -46,11 +45,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         val app = application as NewsApplication
-        app.onScreen = false
-        if (app.refreshMissed) {
-            app.refreshMissed = false
-            app.appScope.launch { RefreshJobService.catchUp(this@MainActivity, app.preferences.refreshSettings()) }
-        }
+        app.screenStopped(changing = isChangingConfigurations)
         Widgets.update(this)
         // An article read from a widget is taken off the badge's number (SPEC-widgets §8.4)
         app.appScope.launch { app.badge.update() }

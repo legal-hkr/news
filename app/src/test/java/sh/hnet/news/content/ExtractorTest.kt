@@ -193,6 +193,29 @@ class ExtractorTest {
     }
 
     @Test
+    fun `the opening picture is not the site's logo, a lazy copy in the text, another picture of the figure, or one with a generic name`() {
+        fun page(head: String, above: String, body: String) = """
+            <html><head><meta property="og:image" content="$head"></head><body>
+            $above
+            <h1>Article</h1>
+            <div class="size-full"><div class="p-word"><p>First. ${sentence.repeat(3)}</p>$body<p>Last. ${sentence.repeat(3)}</p></div></div>
+            </body></html>
+        """.trimIndent()
+        // The site's default share image, standing in its header
+        val logo = Extractor.extract(page("https://site.example/static/share.png", """<header><a href="/"><img src="/static/share.png" width="600"></a></header>""", ""), url)
+        assertTrue(Blocks.images(logo!!.blocks).isEmpty())
+        // The text holds the picture, loaded lazily
+        val lazy = Extractor.extract(page("https://site.example/p/photo.jpg", """<figure><img src="/p/photo.jpg"></figure>""", """<img src="https://site.example/lazy.gif" data-src="/p/photo.jpg">"""), url)
+        assertTrue(lazy!!.blocks.first() is Block.Paragraph)
+        // A figure with a badge before the picture: the picture that matched comes, with the caption
+        val badge = Extractor.extract(page("https://site.example/p/123.jpg", """<figure><img src="/i/badge.png" width="300"><img src="/p/123.jpg"><figcaption>Caption</figcaption></figure>""", ""), url)
+        assertEquals("https://site.example/p/123.jpg", (badge!!.blocks.first() as Block.Image).url)
+        // Pictures named alike in different directories are different pictures
+        val generic = Extractor.extract(page("https://img.example/media/AAA/master/1000.jpg", """<div class="related"><img src="https://img.example/media/BBB/master/1000.jpg"></div>""", ""), url)
+        assertTrue(Blocks.images(generic!!.blocks).isEmpty())
+    }
+
+    @Test
     fun `utility class names are not read as what an element is, and what is hidden in print goes`() {
         val extracted = Extractor.extract(
             """

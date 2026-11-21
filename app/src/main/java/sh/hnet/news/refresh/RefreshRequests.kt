@@ -77,7 +77,8 @@ class RefreshRequests(private val context: Context, private val preferences: Pre
     fun onOpen() {
         scope.launch {
             val settings = preferences.refreshSettings()
-            if (settings.onOpen && !(settings.unmeteredOnly && metered())) refresher.start()
+            // A background refresh under way is stopped as the app comes to the screen: this one follows it instead of being dropped
+            if (settings.onOpen && !(settings.unmeteredOnly && metered())) start(null, textOnly = false, afterCurrent = true)
         }
     }
 
