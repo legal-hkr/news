@@ -173,6 +173,26 @@ class ExtractorTest {
     }
 
     @Test
+    fun `the page's picture set above the text comes with its caption, once`() {
+        fun page(body: String) = """
+            <html><head><meta property="og:image" content="https://www.site.example/i/h/22/123.jpg"></head><body>
+            <h1>Article</h1>
+            <div class="mb10"><figure class="hot"><picture><source srcset="https://cdn.site.example/i/h/27/123.jpg, https://cdn.site.example/i/h/26/123.jpg 2x"><img src="https://cdn.site.example/i/h/22/123.jpg" width="1280" height="720"></picture><figcaption>What it shows <em>Source: Someone</em>.</figcaption></figure></div>
+            <div class="size-full"><div class="p-word">$body</div></div>
+            </body></html>
+        """.trimIndent()
+        val above = Extractor.extract(page("<p>First. ${sentence.repeat(3)}</p><p>Last. ${sentence.repeat(3)}</p>"), url)
+        assertNotNull(above)
+        val first = above!!.blocks.first() as Block.Image
+        assertEquals("https://cdn.site.example/i/h/22/123.jpg", first.url)
+        assertEquals("What it shows Source: Someone.", first.caption?.text)
+        // The text holds that picture itself: nothing is added
+        val inside = Extractor.extract(page("""<p>First. ${sentence.repeat(3)}</p><img src="https://cdn.site.example/i/h/22/123.jpg"><p>Last. ${sentence.repeat(3)}</p>"""), url)
+        assertEquals(1, Blocks.images(inside!!.blocks).size)
+        assertTrue(inside.blocks.first() is Block.Paragraph)
+    }
+
+    @Test
     fun `utility class names are not read as what an element is, and what is hidden in print goes`() {
         val extracted = Extractor.extract(
             """

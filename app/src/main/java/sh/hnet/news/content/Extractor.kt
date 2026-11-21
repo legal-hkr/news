@@ -59,6 +59,7 @@ object Extractor {
 
         val candidate = best(document)
         var blocks = candidate?.let { clean(it, titles); HtmlBlocks.convert(it) }.orEmpty()
+        if (candidate != null) blocks = opening(document, candidate, lead, blocks) + blocks
         if (Blocks.text(blocks).length < MIN_TEXT) {
             // Structured data: plain text, one paragraph a line
             blocks = structured?.split(Regex("""\n+"""))?.map { it.trim() }?.filter { it.isNotEmpty() }?.map { Block.Paragraph(RichText(it)) }.orEmpty()
@@ -233,6 +234,39 @@ object Extractor {
         if (first > 0) headed.take(first).filter { it.normalName() == "h1" }.forEach { it.remove() }
         candidate.select("header").filter { it.selectFirst("p, img, figure") == null }.forEach { it.remove() }
     }
+
+    /**
+     * The article's opening picture when the page sets it above the text, outside the container cut
+     * out (gry-online.pl: a figure with its caption between the title and the text). It is the picture
+     * the page gives for sharing ([lead], told by its file name: the same picture may come from
+     * another host or in another size), standing before the cut in the page, and only when the cut
+     * holds no picture of that file. Its own caption comes with it.
+     */
+    private fun opening(document: Document, candidate: Element, lead: String?, blocks: List<Block>): List<Block> {
+        val file = lead?.let { fileName(it) } ?: return emptyList()
+        if (Blocks.images(blocks).any { fileName(it.url) == file }) return emptyList()
+        val order = document.body().allElements
+        val start = order.indexOf(candidate)
+        val image = order.subList(0, maxOf(start, 0)).firstOrNull { element ->
+            element.normalName() == "img" && candidate !in element.parents() && imageAddresses(element).any { fileName(it) == file }
+        } ?: return emptyList()
+        // The figure around it, or the picture element, or the image alone; never a box that holds the article as well
+        val box = image.parents().firstOrNull { it.normalName() == "figure" }?.takeIf { it.selectFirst("p") == null && candidate !in it.parents() && it !in candidate.parents() }
+            ?: image.parent()?.takeIf { it.normalName() == "picture" }
+            ?: image
+        // Walked as a fragment of its own: the converter reads an element's children, and the box may be the image itself
+        return HtmlBlocks.convert(box.outerHtml(), document.location()).filterIsInstance<Block.Image>().take(1)
+    }
+
+    /** The addresses an image element may load its picture from. */
+    private fun imageAddresses(image: Element): List<String> =
+        listOf("src", "data-src", "data-lazy-src").map { image.absUrl(it) }.filter { it.isNotEmpty() } +
+            (listOfNotNull(image.attr("srcset")) + (image.parent()?.takeIf { it.normalName() == "picture" }?.select("source")?.map { it.attr("srcset") }.orEmpty()))
+                .flatMap { set -> set.split(Regex(""",\s+""")).map { it.trim().substringBefore(' ') } }.filter { it.isNotEmpty() }
+
+    /** The last part of an address's path, without its query: one picture in its several sizes and hosts. */
+    private fun fileName(address: String): String? =
+        address.substringBefore('#').substringBefore('?').substringAfterLast('/').lowercase().takeIf { it.isNotEmpty() }
 
     /** A title as it is compared: case and the kind of spaces aside. */
     private fun plain(text: String): String = text.replace(Regex("""[\s\u00A0]+"""), " ").trim().lowercase()
