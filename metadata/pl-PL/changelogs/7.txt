@@ -1,0 +1,8 @@
+v0.2.5
+
+Zmiany:
+- Odświeżanie w tle nie działa, gdy aplikacja jest otwarta, więc nowe artykuły nie zostaną oznaczone jako przeczytane, zanim pojawią się na ekranie; pominięte odświeżanie zostanie wykonane po zamknięciu aplikacji
+- Nowsze wersje bibliotek
+
+Poprawki:
+- Obraz główny artykułu umieszczony nad tekstem razem z podpisem już nie ginie

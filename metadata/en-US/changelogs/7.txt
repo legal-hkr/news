@@ -1,0 +1,8 @@
+v0.2.5
+
+Changes:
+- No background refresh while the app is open, so new articles can’t be marked as read before they appear on screen; a skipped refresh runs once the app is closed
+- Updated libraries
+
+Fixes:
+- An article’s lead image placed above the text with a caption is no longer lost
