@@ -16,6 +16,7 @@ import android.app.Application
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.hnet.news.content.Blocks
@@ -101,6 +102,18 @@ class NewsApplication : Application() {
             }
         }
     }
+
+    /**
+     * Whether the app is on screen. The background refresh never runs then: articles arriving unseen
+     * would join the list and be marked read with "Mark all as read" (the owner's rule of 21 Nov 2026).
+     */
+    @Volatile var onScreen = false
+
+    /** A background refresh was due, or cut short, while the app was on screen: it runs once the app leaves. */
+    @Volatile var refreshMissed = false
+
+    /** The refresh the background job started, while it runs: the app coming to the screen stops it. */
+    @Volatile var backgroundRefresh: Job? = null
 
     val refreshRequests: RefreshRequests by lazy { RefreshRequests(this, preferences, refresher, appScope) }
 

@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import kotlinx.coroutines.launch
 import sh.hnet.news.about.WhatsNew
+import sh.hnet.news.refresh.RefreshJobService
 import sh.hnet.news.ui.NewsApp
 import sh.hnet.news.ui.theme.NewsTheme
 
@@ -28,12 +29,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** On screen the background refresh does not run: one under way stops here, keeping what it fetched, and is made up for when the app leaves. */
+    override fun onStart() {
+        super.onStart()
+        val app = application as NewsApplication
+        app.onScreen = true
+        app.backgroundRefresh?.let { refresh ->
+            if (refresh.isActive) {
+                app.refreshMissed = true
+                refresh.cancel()
+            }
+        }
+    }
+
     /** Whatever was read, added or moved while the app was in front shows on the widgets when it leaves (SPEC-widgets §3.6). */
     override fun onStop() {
         super.onStop()
+        val app = application as NewsApplication
+        app.onScreen = false
+        if (app.refreshMissed) {
+            app.refreshMissed = false
+            app.appScope.launch { RefreshJobService.catchUp(this@MainActivity, app.preferences.refreshSettings()) }
+        }
         Widgets.update(this)
         // An article read from a widget is taken off the badge's number (SPEC-widgets §8.4)
-        val app = application as NewsApplication
         app.appScope.launch { app.badge.update() }
     }
 
