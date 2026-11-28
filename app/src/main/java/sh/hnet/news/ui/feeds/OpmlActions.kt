@@ -6,7 +6,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +25,8 @@ import sh.hnet.news.ui.components.ErrorDetails
 import sh.hnet.news.ui.components.ErrorDetailsDialog
 import sh.hnet.news.ui.components.reportFailure
 import java.time.Instant
+import sh.hnet.news.ui.components.DialogConfirmButton
+import sh.hnet.news.ui.components.DialogDismissButton
 
 /** Import and export of subscriptions (SPEC §9), for the pages that offer them. */
 class OpmlActions(val import: () -> Unit, val export: () -> Unit)
@@ -98,13 +99,13 @@ fun rememberOpmlActions(snackbars: SnackbarHostState, messageScope: CoroutineSco
                 )
             },
             dismissButton = if (nothingNew) null else {
-                { TextButton(onClick = { plan = null }) { Text(stringResource(R.string.button_cancel)) } }
+                { DialogDismissButton(onClick = { plan = null }) { Text(stringResource(R.string.button_cancel)) } }
             },
             confirmButton = {
                 if (nothingNew) {
-                    TextButton(onClick = { plan = null }) { Text(stringResource(R.string.button_close)) }
+                    DialogConfirmButton(onClick = { plan = null }) { Text(stringResource(R.string.button_close)) }
                 } else {
-                    TextButton(onClick = {
+                    DialogConfirmButton(onClick = {
                         plan = null
                         messageScope.launch { say(imported.format(app.feeds.import(current))) }
                     }) { Text(stringResource(R.string.button_import)) }

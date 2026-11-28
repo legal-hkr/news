@@ -86,6 +86,8 @@ import sh.hnet.news.ui.components.SettingsPage
 import sh.hnet.news.ui.components.SettingsRadioRow
 import sh.hnet.news.ui.components.SettingsSwitchRow
 import sh.hnet.news.ui.components.settingsRowColors
+import sh.hnet.news.ui.components.DialogConfirmButton
+import sh.hnet.news.ui.components.DialogDismissButton
 
 /**
  * A feed's page (SPEC §8): its name, address and folder, its content source, whether its images are
@@ -360,16 +362,16 @@ private fun AddressDialog(feed: Feed, onDismiss: () -> Unit) {
             )
         },
         dismissButton = {
-            Row {
-                TextButton(onClick = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DialogDismissButton(onClick = {
                     scope.launch {
                         clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, address.trim())))
                         Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
                     }
                 }) { Text(stringResource(R.string.button_copy)) }
-                TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.button_cancel)) }
+                DialogDismissButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.button_cancel)) }
             }
         },
-        confirmButton = { TextButton(onClick = save, enabled = !busy && address.isNotBlank()) { Text(stringResource(R.string.button_save)) } },
+        confirmButton = { DialogConfirmButton(onClick = save, enabled = !busy && address.isNotBlank()) { Text(stringResource(R.string.button_save)) } },
     )
 }

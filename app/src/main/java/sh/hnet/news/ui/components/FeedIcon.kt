@@ -25,22 +25,25 @@ import kotlinx.coroutines.withContext
 import sh.hnet.news.NewsApplication
 import sh.hnet.news.R
 import sh.hnet.news.data.Feed
+import androidx.compose.foundation.shape.CircleShape
 
 /**
- * A feed's icon in the rows' tonal box (SPEC §6.2–6.3): the stored icon of the feed's site, or the
- * feed symbol when there is none. [feed] null draws the stand-in (a feed not subscribed yet).
+ * A feed's icon in the rows' round tonal box (SPEC §6.2–6.3): the stored icon of the feed's site,
+ * or the feed symbol when there is none. [feed] null draws the stand-in (a feed not subscribed yet).
+ * Round on primaryContainer as the rows' other leading icons, M3's "leading avatar" (the owner's
+ * decision for the family, 27 Nov 2026); the site's icon keeps its own small rounding inside.
  */
 @Composable
 fun FeedIconBox(feed: Feed?, size: Dp = 40.dp) {
     val icon = rememberFeedIcon(feed)
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
+        Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {
             Image(icon, contentDescription = null, modifier = Modifier.size(size * 0.6f).clip(RoundedCornerShape(4.dp)))
         } else {
-            Icon(painterResource(R.drawable.ic_rss_feed), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(size * 0.6f))
+            Icon(painterResource(R.drawable.ic_rss_feed), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(size * 0.6f))
         }
     }
 }

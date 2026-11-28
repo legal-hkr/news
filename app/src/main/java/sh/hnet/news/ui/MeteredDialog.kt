@@ -13,7 +13,6 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import sh.hnet.news.R
 import sh.hnet.news.ui.components.RowIcon
 import sh.hnet.news.ui.components.groupShapes
+import sh.hnet.news.ui.components.DialogDismissButton
 
 /**
  * "Refresh on a metered network?" (SPEC §10.5): everything, text only, or not now; asked once per
@@ -42,7 +42,8 @@ fun MeteredDialog(onEverything: () -> Unit, onTextOnly: () -> Unit, onDismiss: (
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.button_cancel)) } },
+        // The choices are the rows above: Cancel, the dialog's only button, dismisses (outlined, as the family's dialogs since 27 Nov 2026)
+        confirmButton = { DialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.button_cancel)) } },
     )
 }
 

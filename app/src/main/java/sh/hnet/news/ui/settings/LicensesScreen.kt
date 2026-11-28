@@ -13,7 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +27,7 @@ import sh.hnet.news.R
 import sh.hnet.news.ui.components.SettingsGroup
 import sh.hnet.news.ui.components.SettingsPage
 import sh.hnet.news.ui.components.settingsRowColors
+import sh.hnet.news.ui.components.DialogConfirmButton
 
 /** A license the shipped components come under; [text] is its full text in res/raw. */
 private enum class License(@param:StringRes val label: Int, @param:RawRes val text: Int) {
@@ -84,7 +84,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                     Text(licenseText, style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { showing = null }) { Text(stringResource(R.string.button_close)) } },
+            confirmButton = { DialogConfirmButton(onClick = { showing = null }) { Text(stringResource(R.string.button_close)) } },
         )
     }
 }

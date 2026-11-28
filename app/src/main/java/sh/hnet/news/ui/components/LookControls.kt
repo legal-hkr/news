@@ -36,6 +36,7 @@ import sh.hnet.news.R
 import sh.hnet.news.data.ArticleRow
 import sh.hnet.news.ui.articles.ArticleRowItem
 import kotlin.math.roundToInt
+import androidx.compose.material3.ToggleButtonDefaults
 
 /**
  * The look of article rows (SPEC §4.10), the same on Settings › Article list and on a feed's page:
@@ -64,6 +65,8 @@ fun LookControls(look: Look, previewLines: Int, onLook: (Look) -> Unit, onPrevie
                                 Look.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                 else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                             },
+                            // One container level above the card (the owner, 27 Nov 2026): M3's unchecked surfaceContainer is the card's own color, so the choices not taken vanished into it
+                            colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
                             contentPadding = PaddingValues(horizontal = 4.dp),
                             modifier = Modifier.weight(1f).height(40.dp).semantics { role = Role.RadioButton },
                         ) {

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import sh.hnet.news.R
 import sh.hnet.news.TEXT_SIZES
 import kotlin.math.roundToInt
+import androidx.compose.material3.ToggleButtonDefaults
 
 /**
  * The reader's text size and typeface (SPEC §5.5), the same controls in the reader's sheet and on
@@ -43,7 +44,8 @@ import kotlin.math.roundToInt
  * "A", "Typeface" as two connected toggles.
  */
 @Composable
-fun TextControls(size: Int, serif: Boolean, onSize: (Int) -> Unit, onSerif: (Boolean) -> Unit) {
+/** @param onCard The controls stand on a card (Settings › Reading), not on the sheet: the unchecked toggle takes a container one level higher */
+fun TextControls(size: Int, serif: Boolean, onSize: (Int) -> Unit, onSerif: (Boolean) -> Unit, onCard: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val sizeLabel = stringResource(R.string.label_size)
         val percent = stringResource(R.string.label_percent, size)
@@ -67,13 +69,13 @@ fun TextControls(size: Int, serif: Boolean, onSize: (Int) -> Unit, onSerif: (Boo
             )
             Text("A", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
         }
-        Choice(stringResource(R.string.label_typeface), listOf(false to R.string.label_sans_serif, true to R.string.label_serif), serif, onSerif)
+        Choice(stringResource(R.string.label_typeface), listOf(false to R.string.label_sans_serif, true to R.string.label_serif), serif, onSerif, onCard)
     }
 }
 
 /** One of two, as connected toggles under their label. */
 @Composable
-private fun Choice(label: String, options: List<Pair<Boolean, Int>>, selected: Boolean, onSelect: (Boolean) -> Unit) {
+private fun Choice(label: String, options: List<Pair<Boolean, Int>>, selected: Boolean, onSelect: (Boolean) -> Unit, onCard: Boolean) {
     Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
     Row(
         Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = label },
@@ -84,6 +86,8 @@ private fun Choice(label: String, options: List<Pair<Boolean, Int>>, selected: B
                 checked = selected == value,
                 onCheckedChange = { if (it) onSelect(value) },
                 shapes = if (index == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                // On a card one container level above it (the owner, 27 Nov 2026): M3's unchecked surfaceContainer is the card's own color
+                colors = if (onCard) ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest) else ToggleButtonDefaults.colors(),
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 modifier = Modifier.weight(1f).height(40.dp).semantics { role = Role.RadioButton },
             ) {

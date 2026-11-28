@@ -216,7 +216,7 @@ fun ReadingSettingsScreen(onBack: () -> Unit) {
         val mark = markOnScroll ?: return@SettingsPage
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
-                TextControls(size, serifOn, onSize = { scope.launch { app.preferences.setTextSize(it) } }, onSerif = { scope.launch { app.preferences.setSerif(it) } })
+                TextControls(size, serifOn, onSize = { scope.launch { app.preferences.setTextSize(it) } }, onSerif = { scope.launch { app.preferences.setSerif(it) } }, onCard = true)
             }
         }
         Column {

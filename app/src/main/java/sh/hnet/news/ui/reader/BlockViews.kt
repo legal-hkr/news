@@ -85,6 +85,7 @@ import sh.hnet.news.content.Cell
 import sh.hnet.news.content.RichText
 import sh.hnet.news.ui.components.MenuItem
 import sh.hnet.news.ui.components.onHold
+import sh.hnet.news.ui.components.RowIcon
 
 /** The column's side padding (SPEC §5.1). */
 val READER_SIDE = 20.dp
@@ -353,9 +354,7 @@ private fun UnsupportedView(block: Block.Unsupported) {
     val url = block.url
     val content: @Composable () -> Unit = {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
-                Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
+            RowIcon(icon)
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
                 if (url != null) Text(stringResource(R.string.msg_opens_in_browser), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

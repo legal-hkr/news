@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,10 +31,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import sh.hnet.news.R
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
 
 /**
  * Confirmation of something that can't be undone: the icon in the error color, Cancel, then the
- * verb in the error color, last. [onConfirm] does the work and closes the dialog.
+ * verb on a filled button in the error color, last. [onConfirm] does the work and closes the dialog.
  */
 @Composable
 fun ConfirmDestructiveDialog(
@@ -51,12 +53,8 @@ fun ConfirmDestructiveDialog(
         icon = { Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
         title = { Text(title) },
         text = text,
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.button_cancel)) } },
-        confirmButton = {
-            TextButton(onClick = onConfirm, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text(confirmLabel)
-            }
-        },
+        dismissButton = { DialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.button_cancel)) } },
+        confirmButton = { DialogConfirmButton(onClick = onConfirm, destructive = true) { Text(confirmLabel) } },
     )
 }
 
@@ -66,7 +64,8 @@ fun ConfirmDestructiveDialog(
  */
 @Composable
 fun PageActionButton(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth()) {
+    // 56 dp as the family's other full-width buttons (the owner, 27 Nov 2026)
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().height(56.dp)) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
         Text(text, modifier = Modifier.padding(start = 8.dp))
     }
@@ -94,7 +93,8 @@ fun DestructiveButton(text: String, @DrawableRes icon: Int, onClick: () -> Unit,
         onClick = onClick,
         enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        modifier = modifier.fillMaxWidth(),
+        // 56 dp as the family's other full-width buttons (the owner, 27 Nov 2026): M3's default 40 dp made it much lower than them
+        modifier = modifier.fillMaxWidth().height(56.dp),
     ) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
         Text(text, modifier = Modifier.padding(start = 8.dp))
@@ -140,7 +140,28 @@ fun <T> SingleChoiceDialog(
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.button_cancel)) } },
-        confirmButton = { TextButton(onClick = { onConfirm(options[chosen]) }) { Text(confirmLabel) } },
+        dismissButton = { DialogDismissButton(onClick = onDismiss) { Text(stringResource(R.string.button_cancel)) } },
+        confirmButton = { DialogConfirmButton(onClick = { onConfirm(options[chosen]) }) { Text(confirmLabel) } },
     )
+}
+
+/**
+ * A dialog's confirming action: a filled button, in the error color for a destructive one. The
+ * owner's decision of 27 Nov 2026 for the whole family: dialogs place M3's buttons as Android's own
+ * dialogs do – filled confirm, outlined dismiss – rather than the text buttons of M3's guidelines.
+ */
+@Composable
+fun DialogConfirmButton(onClick: () -> Unit, enabled: Boolean = true, destructive: Boolean = false, content: @Composable RowScope.() -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = if (destructive) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) else ButtonDefaults.buttonColors(),
+        content = content,
+    )
+}
+
+/** A dialog's dismissing or second action: an outlined button (see [DialogConfirmButton]). */
+@Composable
+fun DialogDismissButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    OutlinedButton(onClick = onClick, enabled = enabled, content = content)
 }
