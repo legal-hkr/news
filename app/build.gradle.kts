@@ -18,8 +18,8 @@ android {
         applicationId = "sh.hnet.news"
         minSdk = 34
         targetSdk = 37
-        versionCode = 7
-        versionName = "v0.2.5"
+        versionCode = 8
+        versionName = "v0.2.6"
     }
 
     buildTypes {
