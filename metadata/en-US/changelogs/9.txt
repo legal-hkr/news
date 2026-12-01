@@ -1,0 +1,5 @@
+v0.2.7
+
+Changes:
+- “Add a feed” is now a labeled button at the bottom center
+- Icons are now filled, as in newer Android apps; icons for unselected or unset items stay outlined
