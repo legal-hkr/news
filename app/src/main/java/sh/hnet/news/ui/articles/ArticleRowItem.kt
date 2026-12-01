@@ -147,7 +147,7 @@ private fun Meta(row: ArticleRow, time: String) {
             Spacer(Modifier.width(2.dp))
         }
         if (row.article.saved) {
-            Icon(painterResource(R.drawable.ic_star_filled), contentDescription = stringResource(R.string.content_description_saved), tint = color, modifier = Modifier.size(16.dp))
+            Icon(painterResource(R.drawable.ic_star), contentDescription = stringResource(R.string.content_description_saved), tint = color, modifier = Modifier.size(16.dp))
         }
         Text(time, style = style, color = color, maxLines = 1)
     }

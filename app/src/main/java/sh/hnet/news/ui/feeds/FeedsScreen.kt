@@ -6,14 +6,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
@@ -22,11 +20,14 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import sh.hnet.news.ui.components.LazySettingsPage
+import sh.hnet.news.ui.components.MAIN_ACTION_CLEARANCE
+import sh.hnet.news.ui.components.MainActionButton
 import sh.hnet.news.ui.components.SETTINGS_GROUP_GAP
 import sh.hnet.news.ui.components.SETTINGS_ROW_GAP
 import sh.hnet.news.ui.components.SettingsRadioRow
 import sh.hnet.news.ui.components.dragAfterLongPress
 import sh.hnet.news.ui.components.groupShapes
+import sh.hnet.news.ui.components.mainActionPlace
 import sh.hnet.news.ui.components.moveActions
 import sh.hnet.news.ui.components.rememberReorderState
 import sh.hnet.news.ui.components.reorderableItem
@@ -35,7 +36,6 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
@@ -67,9 +67,7 @@ import sh.hnet.news.R
 import sh.hnet.news.data.Feed
 import sh.hnet.news.data.Folder
 import sh.hnet.news.ui.components.EmptyState
-import sh.hnet.news.ui.components.FAB_CLEARANCE
 import sh.hnet.news.ui.components.FeedIconBox
-import sh.hnet.news.ui.components.LocalSnackbarLift
 import sh.hnet.news.ui.components.MenuItem
 import sh.hnet.news.ui.components.NameDialog
 import sh.hnet.news.ui.components.RowIcon
@@ -249,12 +247,10 @@ fun FeedsScreen(onBack: () -> Unit, onAddFeed: () -> Unit, onOpenFeed: (Long) ->
                     row { shapes -> ActionRow(shapes, R.drawable.ic_file_save, stringResource(R.string.button_export_opml), opml.export) }
                 }
             }
-            item(key = "clearance", contentType = "space") { Spacer(Modifier.height(FAB_CLEARANCE - 24.dp)) }
+            item(key = "clearance", contentType = "space") { Spacer(Modifier.height(MAIN_ACTION_CLEARANCE - 24.dp)) }
         }
-        val lift by animateDpAsState(LocalSnackbarLift.current, MaterialTheme.motionScheme.defaultSpatialSpec())
-        FloatingActionButton(onClick = onAddFeed, modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = 16.dp + lift)) {
-            Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.button_add_feed))
-        }
+        // A pill with its words, centred, above a showing snackbar (the owner, 1 Dec 2026; decisions-m3 item 9)
+        MainActionButton(R.drawable.ic_add, stringResource(R.string.button_add_feed), onClick = onAddFeed, modifier = Modifier.align(Alignment.BottomCenter).mainActionPlace())
     }
 
     renaming?.let { folder ->

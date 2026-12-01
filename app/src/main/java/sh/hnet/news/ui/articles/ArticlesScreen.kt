@@ -321,13 +321,13 @@ fun ArticlesScreen(model: ArticlesViewModel, onOpenSettings: () -> Unit, onOpenA
                     Tooltip(unreadLabel) {
                         // With "Saved only" on it does not apply: shown as it is set, and as it will hold again, but not to be changed there
                         FilledIconToggleButton(checked = unreadOnly == true, onCheckedChange = { model.setUnreadOnly(it) }, enabled = savedOnly != true, shapes = IconButtonDefaults.toggleableShapes()) {
-                            Icon(painterResource(if (unreadOnly == true) R.drawable.ic_circle_filled else R.drawable.ic_circle), contentDescription = unreadLabel)
+                            Icon(painterResource(if (unreadOnly == true) R.drawable.ic_circle else R.drawable.ic_circle_outlined), contentDescription = unreadLabel)
                         }
                     }
                     val savedLabel = stringResource(R.string.tooltip_saved_only)
                     Tooltip(savedLabel) {
                         FilledIconToggleButton(checked = savedOnly == true, onCheckedChange = { model.setSavedOnly(it) }, shapes = IconButtonDefaults.toggleableShapes()) {
-                            Icon(painterResource(if (savedOnly == true) R.drawable.ic_star_filled else R.drawable.ic_star), contentDescription = savedLabel)
+                            Icon(painterResource(if (savedOnly == true) R.drawable.ic_star else R.drawable.ic_star_outlined), contentDescription = savedLabel)
                         }
                     }
                     val markAll = stringResource(R.string.content_description_mark_all_read)
@@ -518,7 +518,7 @@ private fun SwipeRow(row: ArticleRow, shape: Shape, modifier: Modifier, onToggle
             val icon = when {
                 toEnd -> if (row.article.read) R.drawable.ic_mark_email_unread else R.drawable.ic_mark_email_read
                 // Filled when the swipe will save
-                else -> if (row.article.saved) R.drawable.ic_star else R.drawable.ic_star_filled
+                else -> if (row.article.saved) R.drawable.ic_star_outlined else R.drawable.ic_star
             }
             Box(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer, shape).padding(horizontal = 24.dp),

@@ -268,7 +268,7 @@ fun ReaderScreen(model: ArticlesViewModel, articleId: Long, onBack: () -> Unit, 
                     },
                     shapes = IconButtonDefaults.toggleableShapes(),
                 ) {
-                    Icon(painterResource(if (current.saved) R.drawable.ic_star_filled else R.drawable.ic_star), contentDescription = saveLabel)
+                    Icon(painterResource(if (current.saved) R.drawable.ic_star else R.drawable.ic_star_outlined), contentDescription = saveLabel)
                 }
             }
             TooltipIconButton(R.drawable.ic_share, stringResource(R.string.button_share), { link?.let { shareText(context, current.row.article.title, it) } }, enabled = link != null)
@@ -289,7 +289,7 @@ fun ReaderScreen(model: ArticlesViewModel, articleId: Long, onBack: () -> Unit, 
                 val count = if (other == null) 1 else 2
                 DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                        MenuItem(stringResource(R.string.menu_mark_unread), R.drawable.ic_circle_filled, 0, count) {
+                        MenuItem(stringResource(R.string.menu_mark_unread), R.drawable.ic_circle, 0, count) {
                             menu = false
                             keptUnread += current.row.article.id
                             model.setRead(listOf(current.row.article.id), false)
