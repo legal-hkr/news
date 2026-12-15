@@ -1,0 +1,5 @@
+v0.2.8
+
+Changes:
+- The count pill and the badge on the widgets now take the accent color of the phone’s theme
+- Updated libraries and build tools

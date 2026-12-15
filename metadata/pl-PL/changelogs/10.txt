@@ -1,0 +1,5 @@
+v0.2.8
+
+Zmiany:
+- Pastylka z licznikiem i plakietka na widżetach mają teraz kolor akcentu z motywu telefonu
+- Nowe wersje bibliotek i narzędzi do budowania
