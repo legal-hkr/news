@@ -200,7 +200,7 @@ fun ArticlesScreen(model: ArticlesViewModel, onOpenSettings: () -> Unit, onOpenA
                         val refreshing = stringResource(R.string.msg_refreshing_one)
                         Box(Modifier.size(48.dp).semantics { contentDescription = refreshing }, contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(28.dp)) }
                     } else {
-                        TooltipIconButton(R.drawable.ic_refresh, stringResource(R.string.content_description_refresh), { refresh() })
+                        TooltipIconButton(R.drawable.ic_refresh, stringResource(R.string.content_description_refresh), { val _ = refresh() })
                     }
                 }
                 SettingsButton(problems, onOpenSettings)

@@ -151,7 +151,7 @@ object Widgets {
                         // A picture too large to prepare: the same
                     } finally {
                         // Whoever waits is answered however the redraw ended: a receiver's process, a refresh's end
-                        answered.forEach { runCatching(it) }
+                        answered.forEach { val _ = runCatching(it) }
                     }
                 }
             }
