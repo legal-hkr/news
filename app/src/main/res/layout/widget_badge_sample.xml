@@ -17,7 +17,7 @@
         android:layout_width="16dp"
         android:layout_height="16dp"
         android:src="@drawable/ic_rss_feed"
-        android:tint="@color/widget_inverse_on_surface"
+        android:tint="@color/widget_on_primary"
         tools:ignore="UseAppTint" />
 
     <TextView
@@ -28,7 +28,7 @@
         android:includeFontPadding="false"
         android:maxLines="1"
         android:text="37"
-        android:textColor="@color/widget_inverse_on_surface"
+        android:textColor="@color/widget_on_primary"
         android:textSize="15dp"
         android:textStyle="bold" />
 </LinearLayout>
