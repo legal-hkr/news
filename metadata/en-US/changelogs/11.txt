@@ -1,0 +1,10 @@
+v0.2.9
+
+Changes:
+- The 10 newest articles from each feed are always kept
+- A longer storage period brings older articles back
+
+Fixes:
+- The reading place stays when Android closes the app in the background
+- Some articles no longer show page menus, author notes or crossed-out boxes, and have their opening paragraph
+- To correct stored articles, use “Fetch articles again” in Settings

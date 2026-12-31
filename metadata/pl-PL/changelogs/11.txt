@@ -1,0 +1,10 @@
+v0.2.9
+
+Zmiany:
+- 10 najnowszych artykułów z każdego kanału pozostaje zawsze
+- Dłuższy okres przechowywania przywraca starsze artykuły
+
+Poprawki:
+- Miejsce czytania nie ginie, gdy Android zamknie aplikację w tle
+- Z części artykułów znikły menu strony, notki o autorze i przekreślone prostokąty, doszedł brakujący lead
+- Pobrane już artykuły poprawi „Pobierz artykuły ponownie” w Ustawieniach
