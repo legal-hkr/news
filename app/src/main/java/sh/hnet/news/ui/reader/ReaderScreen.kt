@@ -84,6 +84,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -373,16 +375,21 @@ private fun ArticlePage(state: PageState, next: ArticleRow?, modifier: Modifier,
         val list = rememberLazyListState(if (restore) article.readIndex else 0, if (restore) article.readOffset else 0)
         val away by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
         LaunchedEffect(away) { state.headerAway = away }
+        // Where reading stopped (SPEC §5.9); an article read to its end reopens at the top
+        fun savePosition() {
+            // Not laid out yet: there is no position to read
+            if (list.layoutInfo.totalItemsCount == 0) return
+            val ended = !list.canScrollForward
+            val index = if (ended) 0 else list.firstVisibleItemIndex
+            val offset = if (ended) 0 else list.firstVisibleItemScrollOffset
+            // The article as it is now: its state and words may have changed since this page was first drawn (its page was fetched)
+            state.article = (state.article ?: article).copy(readIndex = index, readOffset = offset, version = shown)
+            app.appScope.launch { app.articles.setPosition(article.id, index, offset) }
+        }
+        // Also when the app leaves the screen: Android may end it in the background without closing the article
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { savePosition() }
         DisposableEffect(Unit) {
-            onDispose {
-                // Where reading stopped (SPEC §5.9); an article read to its end reopens at the top
-                val ended = !list.canScrollForward
-                val index = if (ended) 0 else list.firstVisibleItemIndex
-                val offset = if (ended) 0 else list.firstVisibleItemScrollOffset
-                // The article as it is now: its state and words may have changed since this page was first drawn (its page was fetched)
-                state.article = (state.article ?: article).copy(readIndex = index, readOffset = offset, version = shown)
-                app.appScope.launch { app.articles.setPosition(article.id, index, offset) }
-            }
+            onDispose { savePosition() }
         }
         val blocks = state.blocks
         // The feed wants full pages and this article's is not on the phone (SPEC §5.10)
