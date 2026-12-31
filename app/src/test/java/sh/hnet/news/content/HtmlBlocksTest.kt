@@ -21,6 +21,11 @@ class HtmlBlocksTest {
     }
 
     @Test
+    fun `characters of a page's own icon font go`() {
+        assertEquals(listOf(p("Search"), p("A note")), convert("<p>&#xE8B6; Search</p><p>\uE853</p><p>A&#xF591; note</p>"))
+    }
+
+    @Test
     fun `text without paragraphs, with line breaks`() {
         assertEquals(listOf(p("One line\nanother line"), p("After a div")), convert("One line<br>another   line<div>After a div</div>"))
         assertEquals(listOf(p("Just text & more")), convert("Just text &amp; more"))

@@ -17,6 +17,9 @@ object HtmlBlocks {
     fun convert(root: Element): List<Block> = Walker(splitting = true).apply { children(root); flush() }.out.let { tidy(it) }
 
     private val skipped = setOf("script", "style", "noscript", "template", "svg", "form", "input", "button", "select", "textarea", "nav", "head", "title", "link", "meta", "canvas", "map", "dialog")
+
+    /** Private-use characters: a page draws its icons with them from a font of its own, and without it they are crossed-out boxes. */
+    private val icons = Regex("""\p{Co}+""")
     private val styles = mapOf(
         "b" to Style.BOLD, "strong" to Style.BOLD, "i" to Style.ITALIC, "em" to Style.ITALIC, "cite" to Style.ITALIC, "dfn" to Style.ITALIC, "var" to Style.ITALIC,
         "code" to Style.CODE, "kbd" to Style.CODE, "samp" to Style.CODE, "tt" to Style.CODE,
@@ -75,7 +78,7 @@ object HtmlBlocks {
 
         /** White space collapsed as a browser does: runs to one space, none at a paragraph's start. */
         private fun append(raw: String) {
-            val collapsed = raw.replace(Regex("""[ \t\r\n\u000C]+"""), " ")
+            val collapsed = raw.replace(icons, "").replace(Regex("""[ \t\r\n\u000C]+"""), " ")
             val piece = if (collapsed.startsWith(' ') && (text.isEmpty() || text.endsWith(' ') || text.endsWith('\n'))) collapsed.drop(1) else collapsed
             text.append(piece)
         }

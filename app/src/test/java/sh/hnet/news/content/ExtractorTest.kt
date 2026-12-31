@@ -265,6 +265,92 @@ class ExtractorTest {
     }
 
     @Test
+    fun `a short article is not widened past its own element, and its standfirst comes along`() {
+        val standfirst = "What the committee decided, and why it took so long – a short summary of the whole story."
+        fun page(description: String) = """
+            <html><head><meta property="og:description" content="$description"></head><body>
+            <div class="top"><div class="search">Search</div><div class="login">Log in</div><p>${sentence.repeat(2)}</p></div>
+            <main><article>
+              <div class="head"><h1>Article</h1><p class="lead">$standfirst</p></div>
+              <div class="columns"><div class="col"><p>First. ${sentence.repeat(2)}</p><p>Second. ${sentence.repeat(3)}</p></div></div>
+            </article></main>
+            <div class="about"><p>${sentence.repeat(3)}</p></div>
+            </body></html>
+        """
+        fun texts(description: String) = Extractor.extract(page(description), url)!!.blocks.map { Blocks.text(listOf(it)) }
+        for (description in listOf(standfirst, standfirst.take(60) + "…")) {
+            val texts = texts(description)
+            assertEquals(3, texts.size)
+            assertEquals(standfirst, texts[0])
+            assertTrue(texts[1].startsWith("First."))
+        }
+        // A description that says something else, or what the text says itself, adds nothing
+        assertEquals(2, texts("A site about committees, their meetings and everything they decide.").size)
+        assertEquals(2, texts("First. $sentence").size)
+    }
+
+    @Test
+    fun `a live report of several article elements is kept whole`() {
+        val entries = (1..4).joinToString("") { "<article><p>Entry $it. ${sentence.repeat(3)}</p></article>" }
+        for (body in listOf("<div>$entries</div>", "<main>$entries</main>", "<article>$entries</article>")) {
+            val text = Blocks.text(Extractor.extract("<html><body>$body</body></html>", url)!!.blocks)
+            for (entry in 1..4) assertTrue(body.take(9) + entry, "Entry $entry." in text)
+        }
+    }
+
+    @Test
+    fun `comments set as article elements stay out`() {
+        val comments = (1..4).joinToString("") { "<li><article class=\"comment-body\"><p>Comment $it. ${sentence.repeat(2)}</p></article></li>" }
+        val text = Blocks.text(Extractor.extract("<html><body><div><article><div><p>First. ${sentence.repeat(4)}</p></div></article><ol>$comments</ol></div></body></html>", url)!!.blocks)
+        assertTrue("First." in text)
+        assertFalse("Comment" in text)
+    }
+
+    @Test
+    fun `a standfirst does not make a teaser an article`() {
+        val standfirst = "What the committee decided, and why it took so long – a short summary of the whole story, from the start."
+        assertNull(
+            Extractor.extract(
+                """<html><head><meta name="description" content="$standfirst"></head><body><div><p>$standfirst</p></div><article><div><p>${sentence.repeat(2).take(200)}</p></div></article></body></html>""",
+                url,
+            ),
+        )
+    }
+
+    @Test
+    fun `the author's note, the neighboring articles, the tags and a poll go`() {
+        val extracted = Extractor.extract(
+            page(
+                """
+                <div class="col">
+                  <p>First. ${sentence.repeat(2)}</p><p>Second. ${sentence.repeat(2)}</p>
+                  <div class="poll-box ankieta"><h3>What do you think?</h3><p>Tap an answer to see the results.</p></div>
+                  <ul class="tagi"><li><span>committees</span></li><li><span>politics</span></li></ul>
+                  <div class="auth-bio-c"><p>The author has written about committees for ten years, and about much else.</p></div>
+                  <div class="S1-next-prev"><p>Next: another article, with quite a long title</p></div>
+                </div>
+                """,
+            ),
+            url,
+        )
+        assertEquals(2, extracted!!.blocks.size)
+    }
+
+    @Test
+    fun `the opening picture may stand in the article's own header`() {
+        val extracted = Extractor.extract(
+            """
+            <html><head><meta property="og:image" content="https://site.example/img/opening.jpg"></head><body>
+            <article><header class="entry-header"><h1>Article</h1><div><img src="/img/opening.jpg?w=800"></div></header>
+            <div class="entry-content"><p>First. ${sentence.repeat(2)}</p><p>Second. ${sentence.repeat(2)}</p></div></article>
+            </body></html>
+            """,
+            url,
+        )
+        assertEquals(listOf("https://site.example/img/opening.jpg?w=800"), Blocks.images(extracted!!.blocks).map { it.url })
+    }
+
+    @Test
     fun `a page without article markup is cut by its paragraphs`() {
         val extracted = Extractor.extract(page("""<div id="tresc"><p>Pierwszy. ${sentence.repeat(2)}</p><p>Drugi. ${sentence.repeat(2)}</p><p>Trzeci. ${sentence.repeat(2)}</p></div>"""), url)
         val text = Blocks.text(extracted!!.blocks)

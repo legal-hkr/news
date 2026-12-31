@@ -26,10 +26,12 @@ class Extracted(val blocks: List<Block>, val leadImage: String?)
 object Extractor {
     /** Less text than this is a teaser, a paywall notice or an error page, not an article. */
     private const val MIN_TEXT = 250
+    /** A shorter description names a site or a section rather than tells what an article is about. */
+    private const val MIN_STANDFIRST = 40
     /** A link's text from which it reads as a teaser's headline, not a photo's credit. */
     private const val TEASER_HEADLINE = 20
 
-    private val negative = Regex("""comment|disqus|share|sharing|social|related|sidebar|promo|advert|commercial|adsense|ad-slot|adslot|banner|badge|newsletter|subscri|cookie|consent|popup|modal|breadcrumb|pagination|pager|widget|recommend|outbrain|taboola|sponsor|paywall|toolbar|masthead|menu|navbar|footer|byline|author-box|about-author|about-the-author|author-bio|author-info|author-card|tags|print|hidden|skip-link""", RegexOption.IGNORE_CASE)
+    private val negative = Regex("""comment|disqus|share|sharing|social|related|sidebar|promo|advert|commercial|adsense|ad-slot|adslot|banner|badge|newsletter|subscri|cookie|consent|popup|modal|breadcrumb|pagination|pager|widget|recommend|outbrain|taboola|sponsor|paywall|toolbar|masthead|menu|navbar|footer|byline|author-box|about-author|about-the-author|auth(or)?-bio|next-prev|prev-next|\btagi\b|powio|frame-pow|ankieta|\bpoll\b|author-info|author-card|tags|print|hidden|skip-link""", RegexOption.IGNORE_CASE)
     /** Names that say "not the article" even next to a word of [keep]: advertising ("contentBodyAdvert") and the line of dates and bylines ("article-meta"). */
     private val always = Regex("""advert|adsense|ad-?slot|ad-?wrapper|\bad--|commercial|outbrain|taboola|[-_]meta\b""", RegexOption.IGNORE_CASE)
     /** Inline styles of what the page itself does not show. */
@@ -46,6 +48,7 @@ object Extractor {
 
     private fun extract(document: Document, known: String?): Extracted? {
         val lead = (document.selectFirst("meta[property=og:image]") ?: document.selectFirst("meta[name=twitter:image]"))?.absUrl("content")?.takeIf { it.startsWith("http", ignoreCase = true) }
+        val description = (document.selectFirst("meta[property=og:description]") ?: document.selectFirst("meta[name=description]"))?.attr("content").orEmpty()
         val structured = structuredBody(document)
         // What the page may call the article: its first heading, the title it gives for sharing, and the feed's
         val titles = listOfNotNull(
@@ -60,7 +63,10 @@ object Extractor {
         val candidate = best(document)
         var blocks = candidate?.let { clean(it, titles); HtmlBlocks.convert(it) }.orEmpty()
         if (candidate != null) blocks = opening(document, candidate, lead, blocks) + blocks
-        if (Blocks.text(blocks).length < MIN_TEXT) {
+        if (candidate != null && Blocks.text(blocks).length >= MIN_TEXT) {
+            // Only now: a teaser with its standfirst is still a teaser
+            blocks = standfirst(document, candidate, description, blocks) + blocks
+        } else {
             // Structured data: plain text, one paragraph a line
             blocks = structured?.split(Regex("""\n+"""))?.map { it.trim() }?.filter { it.isNotEmpty() }?.map { Block.Paragraph(RichText(it)) }.orEmpty()
         }
@@ -191,7 +197,7 @@ object Extractor {
         // holding clearly more paragraph text than the best container is the better cut. Comments, sidebars and
         // footers are gone by now, so what an ancestor adds is mostly the rest of the article.
         var held = paragraphText(top)
-        var parent = top.parent()
+        var parent = top.parent().takeIf { !bounds(top) }
         while (parent != null && parent.normalName() != "html") {
             val wider = paragraphText(parent)
             // Only text widens the cut: a container that holds none more than the best one is the page around it
@@ -199,6 +205,8 @@ object Extractor {
                 top = parent
                 held = wider
             }
+            // The page itself says where its article ends: around it stand the menus and the footer
+            if (bounds(parent)) break
             parent = parent.parent()
         }
         return top
@@ -251,7 +259,7 @@ object Extractor {
         val start = order.indexOf(candidate)
         val image = order.subList(0, maxOf(start, 0)).firstOrNull { element ->
             element.normalName() == "img" && imageAddresses(element).any { pictureKey(it) == key } && !small(element) &&
-                element.parents().none { it.normalName() == "header" || masthead.containsMatchIn(label(it)) }
+                element.parents().none { siteHeader(it) || masthead.containsMatchIn(label(it)) }
         } ?: return emptyList()
         // The figure around it, or the picture element, or the image alone; never a box that holds the article as well
         val box = image.parents().firstOrNull { it.normalName() == "figure" }?.takeIf { it.selectFirst("p") == null && it !in candidate.parents() }
@@ -262,6 +270,37 @@ object Extractor {
         val keys = imageAddresses(image).mapNotNull { pictureKey(it) }.toSet()
         return HtmlBlocks.convert(box.outerHtml(), document.location()).filterIsInstance<Block.Image>().filter { pictureKey(it.url) in keys }.take(1)
     }
+
+    /**
+     * Whether [element] is where the page says its article ends: its main part, or an article element – unless
+     * other article elements hold a good part of the text too, as the entries of a live report do (readers' comments are at times article elements as well).
+     */
+    private fun bounds(element: Element): Boolean = when (element.normalName()) {
+        "main" -> true
+        "article" -> {
+            val others = element.ownerDocument()!!.select("article").filter { it != element && element !in it.parents() && it !in element.parents() && "comment" !in label(it).lowercase() }
+            element.parents().none { it.normalName() == "article" } && others.sumOf { paragraphText(it) } < paragraphText(element) * 0.2
+        }
+        else -> false
+    }
+
+    /**
+     * The article's standfirst when the page sets it above the text, outside the container cut out: a
+     * paragraph standing before the cut that says what the page describes itself with ([description],
+     * at times cut short there) – only when the cut does not say it too.
+     */
+    private fun standfirst(document: Document, candidate: Element, description: String, blocks: List<Block>): List<Block> {
+        val wanted = plain(description).removeSuffix("…").removeSuffix("...").trim()
+        if (wanted.length < MIN_STANDFIRST || wanted in plain(Blocks.text(blocks))) return emptyList()
+        val order = document.body().allElements
+        val paragraph = order.subList(0, maxOf(order.indexOf(candidate), 0)).firstOrNull { element ->
+            element.normalName() == "p" && plain(element.text()).startsWith(wanted) && element.parents().none { siteHeader(it) }
+        } ?: return emptyList()
+        return HtmlBlocks.convert(paragraph.outerHtml(), document.location()).filterIsInstance<Block.Paragraph>().take(1)
+    }
+
+    /** The site's own header; an article may have one of its own, with its opening picture. */
+    private fun siteHeader(element: Element): Boolean = element.normalName() == "header" && element.closest("article") == null
 
     /** Names of a site's header and logo, where the picture given for sharing may stand as the site's own (a default share image). */
     private val masthead = Regex("""(^|[-_\s])(logo|brand|masthead|site-?header|navbar)""", RegexOption.IGNORE_CASE)
