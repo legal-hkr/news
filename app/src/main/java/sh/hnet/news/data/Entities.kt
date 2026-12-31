@@ -96,10 +96,14 @@ data class Article(
     @ColumnInfo(defaultValue = "0") val version: Int = 0,
     /** Removed for its age or by "Clear stored articles" (SPEC §13): shown nowhere, kept only so the feed's next refresh knows it. */
     @ColumnInfo(defaultValue = "0") val gone: Boolean = false,
+    /** Of a [gone] article: for its age, so a longer period brings it back. */
+    @ColumnInfo(defaultValue = "0") val aged: Boolean = false,
 )
 
-/** A removed article's row and what its feed knows it by. */
-data class GoneArticle(val id: Long, val guid: String)
+/** What a refresh needs of an article already stored, or removed ([Article.gone]). */
+data class KnownArticle(val id: Long, val guid: String, val published: Long, val saved: Boolean, val gone: Boolean, val aged: Boolean) {
+    val dated get() = Retention.Dated(guid, published)
+}
 
 /** Which of an article's two bodies the reader shows. */
 object ArticleVersion {

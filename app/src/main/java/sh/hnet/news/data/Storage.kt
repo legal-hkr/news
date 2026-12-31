@@ -14,15 +14,18 @@ class Usage(val textBytes: Long, val imageBytes: Long, val clearableImageBytes: 
  * What the app keeps and for how long (SPEC §13). Articles older than the wished age go with their
  * images, read or not; saved articles never go, and keep their images through both clearing
  * actions. An article that goes leaves its row behind, marked gone and emptied: the feed may still
- * name it, and without the row the next refresh would take it for a new one.
+ * name it, and without the row the next refresh would take it for a new one. One that went for its
+ * age comes back when its feed's period gets longer, as long as the feed names it; one cleared by
+ * hand never does.
  */
 class Storage(private val feedDao: FeedDao, private val articles: ArticleDao, private val images: ImageStore, private val preferences: Preferences) {
-    /** Removes what is older than each feed's own period, or the app's. */
+    /** Removes what is older than each feed's own period, or the app's, but not a feed's newest ([Retention]). */
     suspend fun removeOld(now: Long = System.currentTimeMillis()) = withContext(Dispatchers.Default) {
         val appDays = preferences.keepDays.first()
         for (feed in feedDao.feeds()) {
-            val days = feed.keepDays ?: appDays
-            if (days > 0) remove(articles.olderThan(feed.id, now - days * DAY_MS))
+            val known = articles.known(feed.id)
+            val kept = Retention.kept(now, feed.keepDays ?: appDays, known.map { it.dated })
+            remove(known.filter { !it.saved && !it.gone && it.guid !in kept }.map { it.id }, aged = true)
         }
     }
 
@@ -30,7 +33,10 @@ class Storage(private val feedDao: FeedDao, private val articles: ArticleDao, pr
     suspend fun clearImages() = withContext(Dispatchers.IO) { images.keepOnly(savedImages()) }
 
     /** "Clear stored articles": every article that is not saved, with its images. */
-    suspend fun clearArticles() = withContext(Dispatchers.Default) { remove(articles.unsavedIds()) }
+    suspend fun clearArticles() = withContext(Dispatchers.Default) {
+        remove(articles.unsavedIds(), aged = false)
+        articles.forgetAged()
+    }
 
     suspend fun usage(): Usage = withContext(Dispatchers.IO) {
         val all = images.totalBytes()
@@ -53,7 +59,7 @@ class Storage(private val feedDao: FeedDao, private val articles: ArticleDao, pr
 
     private fun imagesOf(content: ArticleContent): List<String> = Blocks.images(Blocks.decode(content.feed) + Blocks.decode(content.page)).map { it.url }
 
-    private suspend fun remove(ids: List<Long>) {
+    private suspend fun remove(ids: List<Long>, aged: Boolean) {
         if (ids.isEmpty()) return
         val candidates = HashSet<String>()
         ids.chunked(CHUNK).forEach { chunk ->
@@ -61,7 +67,7 @@ class Storage(private val feedDao: FeedDao, private val articles: ArticleDao, pr
             articles.contentsOf(chunk).forEach { candidates += imagesOf(it) }
             articles.deleteContentsOf(chunk)
             articles.deleteSearchOf(chunk)
-            articles.setGone(chunk)
+            articles.setGone(chunk, aged)
         }
         deleteUnused(candidates)
     }
@@ -89,7 +95,6 @@ class Storage(private val feedDao: FeedDao, private val articles: ArticleDao, pr
     }
 
     private companion object {
-        const val DAY_MS = 24 * 60 * 60 * 1000L
         const val CHUNK = 500
         /** An address in a stored body: the blocks' JSON writes them as "url":"…". */
         val ADDRESS = Regex(""""url":"([^"]+)"""")

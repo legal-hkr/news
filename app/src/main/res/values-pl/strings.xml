@@ -279,7 +279,7 @@
     <string name="label_keep_3_months">3 miesiące</string>
     <string name="label_keep_year">Rok</string>
     <string name="label_keep_no_limit">Bez limitu</string>
-    <string name="msg_saved_not_removed">Zapisane artykuły nie są usuwane.</string>
+    <string name="msg_saved_not_removed">Zapisane artykuły i 10 najnowszych z każdego kanału pozostają niezależnie od wybranego okresu.</string>
     <string name="title_in_use">Zajęte miejsce</string>
     <string name="label_images">Obrazy</string>
     <string name="button_clear">Usuń</string>

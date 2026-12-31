@@ -29,6 +29,7 @@ import sh.hnet.news.data.ArticleDao
 import sh.hnet.news.data.ArticleState
 import sh.hnet.news.data.Feed
 import sh.hnet.news.data.FeedDao
+import sh.hnet.news.data.Retention
 import sh.hnet.news.feed.ContentAdvice
 import sh.hnet.news.feed.FeedParser
 import sh.hnet.news.feed.NotAFeedException
@@ -224,7 +225,12 @@ class Refresher(
 
     /** One feed; the number of new articles. */
     private suspend fun refresh(feed: Feed, textOnly: Boolean): Int {
-        val response = http.get(feed.url, HttpLimits.DOCUMENT, Validators(feed.etag, feed.lastModified))
+        val keepDays = feed.keepDays ?: preferences.keepDays.first()
+        val stored = articleDao.known(feed.id)
+        // An article that went for its age is to come back (a longer period): only the whole feed names it, not "not modified"
+        val keptStored = Retention.kept(System.currentTimeMillis(), keepDays, stored.map { it.dated })
+        val whole = stored.any { it.aged && it.guid in keptStored }
+        val response = http.get(feed.url, HttpLimits.DOCUMENT, if (whole) null else Validators(feed.etag, feed.lastModified))
         val now = System.currentTimeMillis()
         if (response.notModified) {
             feedDao.setRefreshed(feed.id, now, 0, response.etag, response.lastModified)
@@ -242,17 +248,24 @@ class Refresher(
         parsed.language?.trim()?.takeIf { it.isNotEmpty() && it != feed.language }?.let { feedDao.setLanguage(feed.id, it) }
         // What an earlier refresh left incomplete, before the new articles: those are tried once in this one
         if (!textOnly) completeEarlier(feed, fullPage, now)
-        val known = articleDao.guids(feed.id).toHashSet()
         // Rows of removed articles (SPEC §13) the feed no longer names have nothing left to guard against
         val named = parsed.items.mapTo(HashSet()) { it.id }
-        articleDao.gone(feed.id).filter { it.guid !in named }.map { it.id }.chunked(500).forEach { articleDao.delete(it) }
-        // What is older than the feed keeps articles for is not fetched to be removed at once: it is noted as gone
-        val keepDays = feed.keepDays ?: preferences.keepDays.first()
-        val oldest = if (keepDays > 0) now - keepDays * DAY_MS else Long.MIN_VALUE
-        val pending = parsed.items.filter { it.id !in known }.mapNotNull { item ->
-            val date = item.published?.toEpochMilli()
-            if (date != null && date < oldest) {
-                articleDao.insert(Article(feedId = feed.id, guid = item.id, title = item.title ?: item.link ?: "", link = item.link, author = null, published = date, firstSeen = now, preview = null, imageUrl = null, read = true, gone = true))
+        val (left, forgotten) = articleDao.known(feed.id).partition { !it.gone || it.guid in named }
+        forgotten.map { it.id }.chunked(500).forEach { articleDao.delete(it) }
+        val known = left.associateBy { it.guid }
+        // No date, or one in the future (a wrong clock, a scheduled post): when we first saw it
+        fun dateOf(item: ParsedItem): Long = item.published?.toEpochMilli()?.takeIf { it <= now + DAY_MS } ?: now
+        val items = parsed.items.distinctBy { it.id }.filter { item -> known[item.id].let { it == null || it.aged } }
+        val kept = Retention.kept(now, keepDays, left.map { it.dated } + items.filter { it.id !in known }.map { Retention.Dated(it.id, dateOf(it)) })
+        var new = 0
+        val pending = items.mapNotNull { item ->
+            val returning = known[item.id]
+            val date = returning?.published ?: dateOf(item)
+            // What is older than the feed keeps articles for is not fetched to be removed at once: it is noted as gone
+            if (item.id !in kept) {
+                if (returning == null) {
+                    articleDao.insert(Article(feedId = feed.id, guid = item.id, title = item.title ?: item.link ?: "", link = item.link, author = null, published = date, firstSeen = now, preview = null, imageUrl = null, gone = true, aged = true))
+                }
                 return@mapNotNull null
             }
             val feedBlocks = HtmlBlocks.convert(item.contentHtml ?: item.summaryHtml ?: "", item.link ?: feed.url)
@@ -263,24 +276,24 @@ class Refresher(
                 title = item.title ?: item.link ?: "",
                 link = item.link,
                 author = item.author,
-                // No date, or one in the future (a wrong clock, a scheduled post): when we first saw it
-                published = item.published?.toEpochMilli()?.takeIf { it <= now + DAY_MS } ?: now,
+                published = date,
                 firstSeen = now,
                 preview = preview(item, feedBlocks),
                 imageUrl = item.imageUrl,
                 state = if (more) ArticleState.FETCHING else ArticleState.COMPLETE,
                 words = Blocks.words(feedBlocks),
             )
-            val id = articleDao.insert(article)
+            val id = articleDao.store(article, Blocks.encode(feedBlocks), returning?.id)
             if (id < 0) return@mapNotNull null
-            articleDao.upsert(ArticleContent(id, Blocks.encode(feedBlocks), null))
+            // One that returns is not new
+            if (returning == null) new++
             search.index(id)
             Pending(id, item, feedBlocks, more)
         }
-        feedDao.setRefreshed(feed.id, now, pending.size, response.etag, response.lastModified)
+        feedDao.setRefreshed(feed.id, now, new, response.etag, response.lastModified)
         // The feed's own order is newest first: the pages of the first ones are fetched, the tail of a long first fetch waits
         pending.filter { it.more }.forEachIndexed { index, article -> complete(feed, fullPage, article, textOnly, pageAllowed = index < MAX_PAGES) }
-        return pending.size
+        return new
     }
 
     /** The article's page and images, as the feed's settings ask; then its final state. */

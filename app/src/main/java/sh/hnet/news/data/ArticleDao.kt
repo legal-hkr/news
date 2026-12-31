@@ -4,6 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import androidx.room3.Transaction
 import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -57,8 +58,9 @@ interface ArticleDao {
     @Query("SELECT COUNT(*) FROM article a JOIN feed f ON f.id = a.feedId WHERE a.gone = 0 AND (f.removedAt IS NULL OR a.saved = 1)")
     fun observeCount(): Flow<Int>
 
-    @Query("SELECT guid FROM article WHERE feedId = :feedId")
-    suspend fun guids(feedId: Long): List<String>
+    /** Every article of a feed, the removed ones too, in the order they were stored. */
+    @Query("SELECT id, guid, published, saved, gone, aged FROM article WHERE feedId = :feedId ORDER BY id")
+    suspend fun known(feedId: Long): List<KnownArticle>
 
     /** -1 when the feed already has an article of this guid. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -66,6 +68,20 @@ interface ArticleDao {
 
     @Upsert
     suspend fun upsert(content: ArticleContent)
+
+    /**
+     * An article and what the feed sent of it, together: a refresh stopped in between would leave it
+     * without a text for good. In the place of [returning], an article that went for its age, when
+     * there is one. Its id; -1 when the feed already has an article of this guid.
+     */
+    @Transaction
+    suspend fun store(article: Article, body: String, returning: Long?): Long {
+        val id = returning ?: insert(article)
+        if (id < 0) return id
+        if (returning != null) bringBack(id, article.firstSeen, article.author, article.preview, article.imageUrl, article.state, article.words)
+        upsert(ArticleContent(id, body, null))
+        return id
+    }
 
     @Query("SELECT * FROM article_content WHERE articleId = :articleId")
     suspend fun content(articleId: Long): ArticleContent?
@@ -153,9 +169,6 @@ interface ArticleDao {
 
     // Storage (SPEC §13): what goes by age or by the clearing actions, and what is in use
 
-    @Query("SELECT id FROM article WHERE feedId = :feedId AND saved = 0 AND gone = 0 AND published < :before")
-    suspend fun olderThan(feedId: Long, before: Long): List<Long>
-
     @Query("SELECT id FROM article WHERE saved = 0 AND gone = 0")
     suspend fun unsavedIds(): List<Long>
 
@@ -181,11 +194,16 @@ interface ArticleDao {
     suspend fun deleteSearchOf(ids: List<Long>)
 
     /** The rows stay, emptied, so their feeds' next refresh does not bring the articles back as new. */
-    @Query("UPDATE article SET gone = 1, read = 1, preview = NULL, imageUrl = NULL WHERE id IN (:ids)")
-    suspend fun setGone(ids: List<Long>)
+    @Query("UPDATE article SET gone = 1, aged = :aged, preview = NULL, imageUrl = NULL WHERE id IN (:ids)")
+    suspend fun setGone(ids: List<Long>, aged: Boolean)
 
-    @Query("SELECT id, guid FROM article WHERE feedId = :feedId AND gone = 1")
-    suspend fun gone(feedId: Long): List<GoneArticle>
+    /** "Clear stored articles" is for those that went for their age too: a longer period brings none of them back. */
+    @Query("UPDATE article SET aged = 0 WHERE aged = 1")
+    suspend fun forgetAged()
+
+    /** An article that went for its age is kept again: as it was – read or not, and its place – but fetched anew. */
+    @Query("UPDATE article SET gone = 0, aged = 0, firstSeen = :now, author = :author, preview = :preview, imageUrl = :imageUrl, state = :state, words = :words WHERE id = :id")
+    suspend fun bringBack(id: Long, now: Long, author: String?, preview: String?, imageUrl: String?, state: Int, words: Int)
 
     @Query("DELETE FROM article WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)

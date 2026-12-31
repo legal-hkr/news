@@ -280,7 +280,7 @@
     <string name="label_keep_3_months">3 months</string>
     <string name="label_keep_year">A year</string>
     <string name="label_keep_no_limit">No limit</string>
-    <string name="msg_saved_not_removed">Saved articles are not removed.</string>
+    <string name="msg_saved_not_removed">Saved articles and the 10 newest from each feed are kept regardless of the selected period.</string>
     <string name="title_in_use">In use</string>
     <string name="label_images">Images</string>
     <string name="button_clear">Clear</string>
